@@ -230,6 +230,9 @@ function getSettings() {
           document.getElementById('checkSettingsNoHDR').checked = result.nohdr;
           document.getElementById('checkSettingsNoPowerstate').checked = result.nopowerstate;
           document.getElementById('checkSettingsNV12').checked = result.nv12;
+          document.getElementById('checkSettingsLgB1Histogram').checked = result.lgB1Histogram === true;
+          document.getElementById('txtInputLgB1Instance').value = result.lgB1Instance || 0;
+          document.getElementById('txtInputLgB1JsonPort').value = result.lgB1JsonPort || 19444;
 
           logIt('Loading settings done!');
           document.getElementById('txtInfoState').innerHTML = 'Settings loaded';
@@ -300,6 +303,9 @@ window.serviceResetSettings = () => {
     vsync: true,
     autostart: false,
     nv12: false,
+    lgB1Histogram: false,
+    lgB1Instance: 0,
+    lgB1JsonPort: 19444,
   };
   logIt(config);
 
@@ -391,7 +397,10 @@ window.serviceSaveSettings = () => {
     nohdr: document.getElementById('checkSettingsNoHDR').checked,
     nopowerstate: document.getElementById('checkSettingsNoPowerstate').checked,
     nv12: document.getElementById('checkSettingsNV12').checked,
-};
+    lgB1Histogram: document.getElementById('checkSettingsLgB1Histogram').checked,
+    lgB1Instance: parseInt(document.getElementById('txtInputLgB1Instance').value, 10) || 0,
+    lgB1JsonPort: parseInt(document.getElementById('txtInputLgB1JsonPort').value, 10) || 19444,
+  };
 
   logIt(`Config: ${JSON.stringify(config)}`);
 

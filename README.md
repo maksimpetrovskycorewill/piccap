@@ -17,6 +17,28 @@ https://user-images.githubusercontent.com/51515147/192116249-f5080f02-3566-4c94-
 
 This footage is captured on a webOS5-TV using vtCapture as library.
 
+## LG B1 Netflix histogram sync
+
+The optional **LG B1 Netflix histogram sync** setting is under Advanced settings.
+PicCap starts the worker when Netflix is in the foreground and stops it when
+you leave the app or stop PicCap. YouTube, HDMI and other sources use the
+standard capture path.
+
+The worker uses 32 color regions and edge luminance sampled from the 64×36
+OLED statistics grid. It sends LED colors to the chosen Hyperion instance over
+TCP using PicCap's configured server address, the separate **Hyperion JSON
+port** (default 19444), and PicCap's priority minus one. The target instance
+must use a Hyperion version that accepts a per-LED RGB array.
+
+This mode requires a rooted LG B1 running kernel `4.4.84-899.kcl4tv.22` with
+Python 2.7. Build `kernel/lg-b1-histogram` against the TV's matching configured
+kernel build tree with the firmware's ARM toolchain, then install
+`lg_b1_histogram.ko` at
+`/var/lib/webosbrew/piccap/lg_b1_histogram.ko` on the TV. The module reads
+existing OLED picture statistics and exports aggregate zone colors and edge
+luminance. The app package contains the worker and leaves the firmware-specific
+module installation to the owner.
+
 ## How to install  
 
 ### What do you need?  
