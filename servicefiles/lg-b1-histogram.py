@@ -13,6 +13,8 @@ import time
 
 
 ORIGIN = 'LG B1 OLED zones'
+DESKTOP_APPS = frozenset(('org.slopos.launcher', 'com.webos.app.screensaver',
+                          'org.rchalaaa.webos.custom-screensaver'))
 KERNEL_RELEASE = '4.4.84-899.kcl4tv.22'
 HISTOGRAM_PATH = '/proc/lg_b1_histogram'
 EDGE_LUMA_PATH = '/proc/lg_b1_edge_luma'
@@ -177,7 +179,8 @@ def close_subscription(subscription):
 
 
 def stream(host, port, instance, priority, app_id):
-    media = subscribe('luna://com.webos.media/getForegroundAppInfo')
+    desktop = app_id in DESKTOP_APPS
+    media = None if desktop else subscribe('luna://com.webos.media/getForegroundAppInfo')
     connection = None
     replies = None
     sent = False
@@ -200,10 +203,10 @@ def stream(host, port, instance, priority, app_id):
         luma = None
         next_sample = next_luma = 0
         last_sent = last_luma = 0
-        watched = [media.stdout]
+        watched = [media.stdout] if media is not None else []
         while True:
             ready, _, _ = select.select(watched, [], [], SAMPLE_INTERVAL)
-            if media.stdout in ready:
+            if media is not None and media.stdout in ready:
                 try:
                     state_paused = playback_paused(read_event(media), app_id)
                 except (IOError, ValueError):
@@ -243,6 +246,13 @@ def stream(host, port, instance, priority, app_id):
                 if available != previous_passes:
                     updated = led_colors(passes, layout, luma)
                     previous_passes = available
+            if desktop and updated is not None and not any(any(rgb) for rgb in updated):
+                if sent:
+                    rpc(connection, replies, {'command': 'clear', 'instance': [instance],
+                                              'priority': priority})
+                    sent = False
+                colors = None
+                continue
             if updated is None or updated == colors:
                 if colors is None or now - last_sent < KEEPALIVE_INTERVAL:
                     continue
@@ -268,7 +278,8 @@ def stream(host, port, instance, priority, app_id):
             replies.close()
         if connection is not None:
             connection.close()
-        close_subscription(media)
+        if media is not None:
+            close_subscription(media)
 
 
 def run(host, port, instance, priority, app_id):

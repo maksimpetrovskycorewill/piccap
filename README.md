@@ -20,9 +20,11 @@ This footage is captured on a webOS5-TV using vtCapture as library.
 ## LG B1 histogram sync
 
 The optional **LG B1 histogram sync** setting is under Advanced settings.
-PicCap starts the worker when Netflix or Disney+ is in the foreground and
-stops it when you leave the app or stop PicCap. YouTube, HDMI and other sources use the
-standard capture path.
+PicCap starts the worker for Netflix, Disney+, the slopOS desktop, the webOS
+screen saver and WebOS Aerial Screensaver. It stops the worker when you leave
+these apps or stop PicCap. If the desktop or screen saver has no usable color
+statistics, PicCap uses its standard capture output. YouTube, HDMI and other
+sources use the standard capture path.
 
 The worker uses 32 color regions and edge luminance sampled from the 64×36
 OLED statistics grid. It sends LED colors to the chosen Hyperion instance over
