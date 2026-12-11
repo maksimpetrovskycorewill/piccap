@@ -17,11 +17,11 @@ https://user-images.githubusercontent.com/51515147/192116249-f5080f02-3566-4c94-
 
 This footage is captured on a webOS5-TV using vtCapture as library.
 
-## LG B1 Netflix histogram sync
+## LG B1 histogram sync
 
-The optional **LG B1 Netflix histogram sync** setting is under Advanced settings.
-PicCap starts the worker when Netflix is in the foreground and stops it when
-you leave the app or stop PicCap. YouTube, HDMI and other sources use the
+The optional **LG B1 histogram sync** setting is under Advanced settings.
+PicCap starts the worker when Netflix or Disney+ is in the foreground and
+stops it when you leave the app or stop PicCap. YouTube, HDMI and other sources use the
 standard capture path.
 
 The worker uses 32 color regions and edge luminance sampled from the 64×36

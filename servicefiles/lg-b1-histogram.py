@@ -1,5 +1,5 @@
 #!/usr/bin/python2.7
-"""Feed calibrated LG B1 zone statistics to Hyperion while Netflix is open."""
+"""Feed calibrated LG B1 zone statistics to Hyperion."""
 
 import errno
 import json
@@ -12,7 +12,7 @@ import sys
 import time
 
 
-ORIGIN = 'LG B1 Netflix zones'
+ORIGIN = 'LG B1 OLED zones'
 KERNEL_RELEASE = '4.4.84-899.kcl4tv.22'
 HISTOGRAM_PATH = '/proc/lg_b1_histogram'
 EDGE_LUMA_PATH = '/proc/lg_b1_edge_luma'
@@ -153,11 +153,11 @@ def read_event(subscription):
     return json.loads(line)
 
 
-def netflix_paused(event):
+def playback_paused(event, app_id):
     if not event.get('returnValue') or 'foregroundAppInfo' not in event:
         return None
     states = [app.get('playState') for app in event['foregroundAppInfo']
-              if app.get('appId') == 'netflix' and app.get('type') == 'media']
+              if app.get('appId') == app_id and app.get('type') == 'media']
     if 'playing' in states:
         return False
     if states and all(state == 'paused' for state in states):
@@ -176,7 +176,7 @@ def close_subscription(subscription):
     subscription.wait()
 
 
-def stream(host, port, instance, priority):
+def stream(host, port, instance, priority, app_id):
     media = subscribe('luna://com.webos.media/getForegroundAppInfo')
     connection = None
     replies = None
@@ -205,13 +205,13 @@ def stream(host, port, instance, priority):
             ready, _, _ = select.select(watched, [], [], SAMPLE_INTERVAL)
             if media.stdout in ready:
                 try:
-                    playback_paused = netflix_paused(read_event(media))
+                    state_paused = playback_paused(read_event(media), app_id)
                 except (IOError, ValueError):
                     watched.remove(media.stdout)
-                    playback_paused = None
-                if playback_paused is not None and playback_paused != paused:
-                    paused = playback_paused
-                    print('Netflix zone sync %s' % ('holding paused colors' if paused else 'resumed'))
+                    state_paused = None
+                if state_paused is not None and state_paused != paused:
+                    paused = state_paused
+                    print('LG B1 zone sync %s' % ('holding paused colors' if paused else 'resumed'))
             now = time.time()
             sampling = not paused or colors is None
             if sampling and now >= next_sample:
@@ -254,8 +254,8 @@ def stream(host, port, instance, priority):
                                       'color': [value for color in colors for value in color]})
             last_sent = now
             if not sent:
-                print('Netflix zone sync active on %d LEDs from %d color zones%s' %
-                      (len(colors), COLUMNS * ROWS, ' with edge luma' if luma else ''))
+                print('LG B1 zone sync for %s on %d LEDs from %d color zones%s' %
+                      (app_id, len(colors), COLUMNS * ROWS, ' with edge luma' if luma else ''))
                 sent = True
     finally:
         if sent:
@@ -271,7 +271,7 @@ def stream(host, port, instance, priority):
         close_subscription(media)
 
 
-def run(host, port, instance, priority):
+def run(host, port, instance, priority, app_id):
     if os.uname()[2] != KERNEL_RELEASE:
         sys.stderr.write('LG B1 histogram module requires kernel ' + KERNEL_RELEASE + '\n')
         return UNAVAILABLE
@@ -285,7 +285,7 @@ def run(host, port, instance, priority):
         loader = subprocess.Popen(['/sbin/insmod', MODULE_PATH])
         if loader.wait() != 0:
             raise IOError('Could not load the LG B1 histogram module')
-        stream(host, port, instance, priority)
+        stream(host, port, instance, priority, app_id)
     finally:
         if loader is not None and loader.wait() == 0:
             subprocess.check_call(['/sbin/rmmod', 'lg_b1_histogram'])
@@ -297,6 +297,7 @@ def stop(_signum, _frame):
 
 if __name__ == '__main__':
     signal.signal(signal.SIGTERM, stop)
-    if len(sys.argv) != 5:
-        sys.exit('Usage: lg-b1-histogram.py HOST PORT INSTANCE PRIORITY')
-    sys.exit(run(sys.argv[1], *map(int, sys.argv[2:])))
+    if len(sys.argv) != 6:
+        sys.exit('Usage: lg-b1-histogram.py HOST PORT INSTANCE PRIORITY APP_ID')
+    host, port, instance, priority, app_id = sys.argv[1:]
+    sys.exit(run(host, int(port), int(instance), int(priority), app_id))
