@@ -21,7 +21,7 @@ EDGE_LUMA_PATH = '/proc/lg_b1_edge_luma'
 MODULE_PATH = '/var/lib/webosbrew/piccap/lg_b1_histogram.ko'
 SAMPLE_INTERVAL = 0.017
 LUMA_INTERVAL = 0.030
-MIN_SEND_INTERVAL = 0.035
+MIN_SEND_INTERVAL = 0.040
 KEEPALIVE_INTERVAL = 0.40
 PRIORITY_DURATION_MS = 1400
 MAX_SOURCE_GAP = 1.50
@@ -178,6 +178,11 @@ def close_subscription(subscription):
     subscription.wait()
 
 
+def passes_fresh(passes, now):
+    return len(passes) == len(PASS_ZONES) and all(
+        now - when <= MAX_SOURCE_GAP for when, _ in passes.values())
+
+
 def stream(host, port, instance, priority, app_id):
     desktop = app_id in DESKTOP_APPS
     media = None if desktop else subscribe('luna://com.webos.media/getForegroundAppInfo')
@@ -199,13 +204,24 @@ def stream(host, port, instance, priority, app_id):
         paused = False
         colors = None
         passes = {}
-        previous_passes = None
         luma = None
+        pending = False
         next_sample = next_luma = 0
         last_sent = last_luma = 0
         watched = [media.stdout] if media is not None else []
         while True:
-            ready, _, _ = select.select(watched, [], [], SAMPLE_INTERVAL)
+            now = time.time()
+            next_send = last_sent + MIN_SEND_INTERVAL
+            if not paused or colors is None:
+                wake_at = min(next_sample, next_luma)
+                if passes_fresh(passes, now):
+                    if pending:
+                        wake_at = min(wake_at, next_send)
+                    if colors is not None:
+                        wake_at = min(wake_at, last_sent + KEEPALIVE_INTERVAL)
+            else:
+                wake_at = last_sent + KEEPALIVE_INTERVAL
+            ready, _, _ = select.select(watched, [], [], max(0, wake_at - now))
             if media is not None and media.stdout in ready:
                 try:
                     state_paused = playback_paused(read_event(media), app_id)
@@ -223,6 +239,7 @@ def stream(host, port, instance, priority, app_id):
                     sample = read_pass()
                     if sample is not None:
                         area, values = sample
+                        pending = pending or passes.get(area, (None, None))[1] != values
                         passes[area] = (now, values)
                 except IOError as error:
                     if error.errno != errno.EAGAIN:
@@ -231,21 +248,21 @@ def stream(host, port, instance, priority, app_id):
                 next_luma = now + LUMA_INTERVAL
                 measured_luma = read_edge_luma()
                 if measured_luma is not None:
+                    pending = pending or luma != measured_luma
                     luma = measured_luma
                     last_luma = now
-                elif now - last_luma > MAX_SOURCE_GAP:
+                elif luma is not None and now - last_luma > MAX_SOURCE_GAP:
                     luma = None
-            if now - last_sent < MIN_SEND_INTERVAL:
+                    pending = True
+            now = time.time()
+            if now < next_send:
                 continue
-            if sampling and (len(passes) != len(PASS_ZONES) or
-                             any(now - when > MAX_SOURCE_GAP for when, _ in passes.values())):
+            if sampling and not passes_fresh(passes, now):
                 continue
             updated = None
-            if sampling:
-                available = tuple(passes[area][1] for area in PASS_ZONES) + (luma,)
-                if available != previous_passes:
-                    updated = led_colors(passes, layout, luma)
-                    previous_passes = available
+            if sampling and pending:
+                updated = led_colors(passes, layout, luma)
+                pending = False
             if desktop and updated is not None and not any(any(rgb) for rgb in updated):
                 if sent:
                     rpc(connection, replies, {'command': 'clear', 'instance': [instance],
@@ -258,11 +275,11 @@ def stream(host, port, instance, priority, app_id):
                     continue
             else:
                 colors = updated
+            last_sent = time.time()
             rpc(connection, replies, {'command': 'color', 'instance': [instance],
                                       'origin': ORIGIN, 'priority': priority,
                                       'duration': PRIORITY_DURATION_MS,
                                       'color': [value for color in colors for value in color]})
-            last_sent = now
             if not sent:
                 print('LG B1 zone sync for %s on %d LEDs from %d color zones%s' %
                       (app_id, len(colors), COLUMNS * ROWS, ' with edge luma' if luma else ''))

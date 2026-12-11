@@ -1,5 +1,7 @@
 require('core-js/stable');
 
+const defaultHistogramApps = 'netflix,com.disney.disneyplus-prod,org.slopos.launcher,com.webos.app.screensaver,org.rchalaaa.webos.custom-screensaver';
+
 const availableQuirks = {
   // DILE_VT
   QUIRK_DILE_VT_CREATE_EX: '0x1',
@@ -137,8 +139,14 @@ function getStatus() {
           document.getElementById('txtServiceVersion').innerHTML = result.version;
           document.getElementById('txtServiceStatus').innerHTML = result.isRunning ? 'Capturing' : 'Not capturing';
 
-          document.getElementById('txtInfoReceiver').innerHTML = result.connected ? 'Connected' : 'Disconnected';
-          document.getElementById('txtInfoVideo').innerHTML = result.videoRunning ? `Capturing with ${result.videoBackend}` : 'Not capturing';
+          let receiver = result.connected ? 'Connected' : 'Disconnected';
+          let video = result.videoRunning ? `Capturing with ${result.videoBackend}` : 'Not capturing';
+          if (result.lgB1HistogramRunning) {
+            video = 'LG B1 histograms';
+            if (!result.connected) receiver = 'Histogram worker running';
+          }
+          document.getElementById('txtInfoReceiver').textContent = receiver;
+          document.getElementById('txtInfoVideo').textContent = video;
           document.getElementById('txtInfoUI').innerHTML = result.uiRunning ? `Capturing with ${result.uiBackend}` : 'Not capturing';
           document.getElementById('txtInfoFPS').innerHTML = result.framerate.toFixed(2); /* Round to 2 decimal points */
 
@@ -230,7 +238,10 @@ function getSettings() {
           document.getElementById('checkSettingsNoHDR').checked = result.nohdr;
           document.getElementById('checkSettingsNoPowerstate').checked = result.nopowerstate;
           document.getElementById('checkSettingsNV12').checked = result.nv12;
-          document.getElementById('checkSettingsLgB1Histogram').checked = result.lgB1Histogram === true;
+          document.getElementById('selectSettingsSourceMode').value = result.sourceMode
+            || (result.lgB1Histogram === true ? 'hybrid' : 'capture');
+          document.getElementById('txtInputLgB1Apps').value = typeof result.lgB1Apps === 'string'
+            ? result.lgB1Apps : defaultHistogramApps;
           document.getElementById('txtInputLgB1Instance').value = result.lgB1Instance || 0;
           document.getElementById('txtInputLgB1JsonPort').value = result.lgB1JsonPort || 19444;
 
@@ -303,7 +314,8 @@ window.serviceResetSettings = () => {
     vsync: true,
     autostart: false,
     nv12: false,
-    lgB1Histogram: false,
+    sourceMode: 'capture',
+    lgB1Apps: defaultHistogramApps,
     lgB1Instance: 0,
     lgB1JsonPort: 19444,
   };
@@ -397,7 +409,8 @@ window.serviceSaveSettings = () => {
     nohdr: document.getElementById('checkSettingsNoHDR').checked,
     nopowerstate: document.getElementById('checkSettingsNoPowerstate').checked,
     nv12: document.getElementById('checkSettingsNV12').checked,
-    lgB1Histogram: document.getElementById('checkSettingsLgB1Histogram').checked,
+    sourceMode: document.getElementById('selectSettingsSourceMode').value,
+    lgB1Apps: document.getElementById('txtInputLgB1Apps').value,
     lgB1Instance: parseInt(document.getElementById('txtInputLgB1Instance').value, 10) || 0,
     lgB1JsonPort: parseInt(document.getElementById('txtInputLgB1JsonPort').value, 10) || 19444,
   };

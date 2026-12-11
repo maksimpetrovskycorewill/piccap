@@ -116,6 +116,14 @@
           </ul><br/>
           <ul>
             <li>
+              <p>Ambilight source</p>
+              <select id="selectSettingsSourceMode">
+                <option value="capture">Standard PicCap</option>
+                <option value="hybrid">Hybrid (histograms for selected apps)</option>
+                <option value="histograms">LG B1 histograms for all sources</option>
+              </select>
+            </li>
+            <li>
               <p>Video capture backend</p>
               <select name="selectSettingsVideoBackend" id="selectSettingsVideoBackend">
                 <option value="auto">Automatic detection</option>
@@ -146,8 +154,8 @@
           <ul>
            <li><p><b>Service advanced settings</b></p></li>
            <li>
-             <label for="checkSettingsLgB1Histogram">LG B1 histogram sync</label>
-             <input type="checkbox" id="checkSettingsLgB1Histogram"/>
+             <label for="txtInputLgB1Apps">Hybrid app IDs (comma-separated)</label>
+             <input type="text" id="txtInputLgB1Apps"/>
            </li>
            <li>
              <label for="txtInputLgB1Instance">Hyperion LED instance</label>

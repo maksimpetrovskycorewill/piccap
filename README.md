@@ -19,12 +19,23 @@ This footage is captured on a webOS5-TV using vtCapture as library.
 
 ## LG B1 histogram sync
 
-The optional **LG B1 histogram sync** setting is under Advanced settings.
-PicCap starts the worker for Netflix, Disney+, the slopOS desktop, the webOS
-screen saver and WebOS Aerial Screensaver. It stops the worker when you leave
-these apps or stop PicCap. If the desktop or screen saver has no usable color
-statistics, PicCap uses its standard capture output. YouTube, HDMI and other
-sources use the standard capture path.
+Choose an **Ambilight source** in PicCap's settings. One PicCap service manages
+all three modes:
+
+- **Standard PicCap** uses the configured video and graphical capture backends.
+- **Hybrid** uses LG B1 histograms for the applications listed under
+  **Hybrid app IDs** in Advanced settings. Standard capture serves other
+  sources and remains available if a desktop or screen saver has no usable
+  color statistics.
+- **LG B1 histograms for all sources** uses the histogram worker for every
+  foreground app and input, including HDMI and YouTube. In this mode PicCap
+  sends LED colors to the chosen Hyperion instance and does not start frame
+  capture.
+
+Separate hybrid app IDs with commas. The default list contains Netflix,
+Disney+, slopOS, the webOS screen saver and WebOS Aerial Screensaver.
+For example, add `youtube.leanback.v4` to include YouTube. An existing
+installation with the previous histogram option enabled migrates to Hybrid.
 
 The worker uses 32 color regions and edge luminance sampled from the 64×36
 OLED statistics grid. It sends LED colors to the chosen Hyperion instance over
